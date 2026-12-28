@@ -10,9 +10,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The workspace starts with labelled fictional sample data; switch to your own empty local workspace from the banner. Cases, tasks, clients and document references are saved in browser storage. The account screen is available from the top bar or Settings.
+Open http://localhost:3000 for the landing page, then choose Explore demo to open the workspace at /workspace. The workspace starts with labelled fictional sample data; switch to your own empty local workspace from the banner. Cases, tasks, clients and document references are saved in browser storage. The account screen is available from the top bar or Settings.
 
-The example environment contains the public URL and publishable key for the project's Supabase Auth instance; never add a service-role key to client environment variables. For other environments, configure their own `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` before building. Set the Supabase Auth Site URL and allowed redirect URLs to the actual application origins before testing confirmation and recovery emails. Configure a production SMTP provider and review rate limits before public release. Email/password accounts are optional and do not sync workspace records.
+Username accounts are local to this browser. Password verifiers use PBKDF2 with a random salt through Web Crypto; passwords are never sent to Supabase. Local accounts do not encrypt, isolate or sync workspace records and should not be treated as an access-control boundary. Clearing browser storage deletes accounts and there is no password recovery. Existing Supabase email accounts do not carry over. The Supabase project remains provisioned, but authentication no longer uses it.
 
 ## Local AI
 
