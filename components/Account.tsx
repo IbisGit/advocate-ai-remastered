@@ -20,8 +20,8 @@ function equal(a: Uint8Array, b: number[]) {
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
-export default function Account() {
-  const [username,setUsername]=useState(''), [password,setPassword]=useState(''), [mode,setMode]=useState<'login'|'signup'>('login'), [user,setUser]=useState(''), [message,setMessage]=useState(''), [busy,setBusy]=useState(false), [show,setShow]=useState(false);
+export default function Account({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
+  const [username,setUsername]=useState(''), [password,setPassword]=useState(''), [mode,setMode]=useState<'login'|'signup'>(initialMode), [user,setUser]=useState(''), [message,setMessage]=useState(''), [busy,setBusy]=useState(false), [show,setShow]=useState(false);
   useEffect(()=>{setUser(sessionStorage.getItem(SESSION)||'')},[]);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setMessage('');

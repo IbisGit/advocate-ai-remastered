@@ -1,0 +1,5 @@
+import Link from 'next/link';
+import { ArrowLeft, Scale, ShieldCheck } from 'lucide-react';
+import Account from '../../components/Account';
+import './account.css';
+export default function AccountPage(){return <main className="account-page"><div className="account-shell"><Link className="account-back" href="/"><ArrowLeft size={16}/> Back to downloads</Link><div className="account-layout"><div className="account-intro"><span className="account-symbol"><Scale size={25}/></span><p className="account-kicker">Advocate AI India</p><h1>Your practice starts here.</h1><p>Create a username and password for this browser. You can also use the workspace without a profile.</p><div className="account-note"><ShieldCheck size={18}/><p>This profile stays in this browser. It does not sync to an installed app or encrypt your records.</p></div><Link href="/workspace" className="account-workspace-link">Continue to browser workspace</Link></div><div className="account-card"><Account initialMode="signup"/></div></div></div></main>}
