@@ -1,0 +1,5 @@
+# Local AI setup
+
+Open AI Assistant and choose “Download and load model”. The app uses WebLLM and `Llama-3.2-1B-Instruct-q4f32_1-MLC`, an existing third-party model, in a Web Worker. The download may exceed 1 GB and requires a compatible WebGPU browser, memory, storage and network access to model hosts. No download is initiated automatically and prompts are not sent to a cloud AI service. Streaming and interruption are supported while the assistant is open. Model and worker resources are released on leaving the page; browser caches may persist.
+
+The model is not an Indian-law database, and citations, legal facts and answers are not verified. Do not rely on output without independent review. Consult the model's licence and terms before deployment. Hardware compatibility, generation speed and output quality vary. This build has not been verified on a WebGPU-capable device; its unsupported-device path was tested. More model choices, benchmarks, offline packaging, retrieval and source verification are planned.
