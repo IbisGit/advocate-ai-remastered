@@ -3,3 +3,6 @@ node_modules
 .npm-cache
 .env*
 !.env.example
+out
+src-tauri/target
+src-tauri/gen

@@ -13,3 +13,7 @@
 
 ## Planned
 Encrypted storage and recovery, verified legal sources and citation checking, local retrieval, PDF/OCR, contracts, translation, billing, court integrations, cloud sync and full production QA. No legal accuracy or security certification is claimed.
+
+## App packaging work in progress
+- Download page and local browser profile screen added. Windows, macOS and Android download links remain unavailable until tested artifacts are hosted; Linux uses the browser workspace.
+- Tauri project and platform CI packaging jobs added; native builds, signing, WebGPU and device behaviour have not been verified. See APP_PACKAGING.md.
