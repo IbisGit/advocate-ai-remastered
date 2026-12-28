@@ -1,0 +1,70 @@
+name: Check test packages
+on:
+  push:
+    branches: [feat/installer-testing]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows-launch:
+    runs-on: windows-latest
+    steps:
+      - name: Download Windows test build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-test-executable
+          run-id: 52331625614
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: package
+      - name: Check the application starts
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath "$pwd/package/advocate-ai.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $app.Refresh()
+          if ($app.HasExited) { throw "The application exited during startup." }
+          Write-Host "Application process remained running."
+          Stop-Process -Id $app.Id
+  android-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'build-tools;35.0.0'
+      - name: Download Android test build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-debug-apk
+          run-id: 52331625614
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: package
+      - name: Verify package and debug signature
+        run: |
+          apk=$(find package -name '*.apk' -print -quit)
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | head -n 3
+  macos-package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - run: npm ci
+      - run: npx tauri build --bundles dmg
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos-test-dmg-alternate
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
