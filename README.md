@@ -16,6 +16,6 @@ Username accounts are local to this browser. Password verifiers use PBKDF2 with 
 
 ## Local AI
 
-AI Assistant offers an explicit download of Llama 3.2 1B via WebLLM. The browser must support WebGPU and have sufficient memory and storage; initial model files are fetched from external hosts only when the user chooses to load them. Model inference runs in a worker on the device. There is no cloud AI fallback or verified legal database; review and verify all output. Model licensing applies. See MODEL_SETUP.md.
+AI Assistant offers an explicit download of a smaller Qwen 2.5 0.5B model by default, with Llama 3.2 1B available as an option, via WebLLM. The browser must support WebGPU and have sufficient memory and storage; initial model files are fetched from external hosts only when the user chooses to load them. Model inference runs in a worker on the device. There is no cloud AI fallback or verified legal database; review and verify all output. Model licensing applies. See MODEL_SETUP.md.
 
 This is not production-ready: browser records and drafts lack application-level encryption and recovery. Do not enter confidential client information. Document records are references only, not uploaded files. Demo edits reset on reload. See PROJECT_STATUS.md and PRIVACY.md.

@@ -34,3 +34,4 @@
 [data-theme=dark] .check-circle{border-color:#82998b}
 [data-theme=dark] .footer-note,[data-theme=dark] .eyebrow,[data-theme=dark] .side-label{color:#a3b0a7}
 [data-theme=dark] .delete,[data-theme=dark] .chat-error{color:#efafa4}
+.model-choice{display:block}.model-choice select{display:block;width:100%;margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}.model-choice select:focus-visible{outline:3px solid #90c5b9;outline-offset:2px}[data-theme=dark] .model-choice select{background:#101713;color:#f4f4f5;border-color:#38413e}
