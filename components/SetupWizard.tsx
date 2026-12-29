@@ -1,0 +1,12 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { Check, ChevronRight, Laptop, Sparkles } from 'lucide-react';
+import './setup.css';
+const KEY='advocate-app-setup-v1';
+export default function SetupWizard(){
+ const [open,setOpen]=useState(false),[step,setStep]=useState(0),[model,setModel]=useState<'fast'|'standard'>('fast');
+ useEffect(()=>{if(process.env.NEXT_PUBLIC_BUNDLED_AI==='1'){try{setOpen(!localStorage.getItem(KEY))}catch{setOpen(true)}}},[]);
+ function finish(){try{localStorage.setItem('advocate-preferred-model',model);localStorage.setItem(KEY,'complete')}catch{}setOpen(false)}
+ if(!open)return null;
+ return <div className="setup-overlay"><div className="setup-dialog" role="dialog" aria-modal="true" aria-labelledby="setup-title"><div className="setup-progress"><span className={step===0?'active':''}/><span className={step===1?'active':''}/></div>{step===0?<><div className="setup-icon"><Laptop size={24}/></div><div className="setup-kicker">Welcome to Advocate AI India</div><h2 id="setup-title">Your workspace is ready.</h2><p>Keep matters and next steps in one place. Let’s choose how you want to use your local AI assistant.</p><div className="setup-note"><Check size={16}/><span>The Fast model is included with this app. No separate model download is required.</span></div><button className="primary setup-next" onClick={()=>setStep(1)}>Continue <ChevronRight size={16}/></button></>:<><div className="setup-icon"><Sparkles size={24}/></div><div className="setup-kicker">Choose your assistant</div><h2 id="setup-title">Select a model.</h2><p>You can change this later. AI output is not verified legal advice.</p><div className="setup-choices"><label className={model==='fast'?'selected':''}><input type="radio" name="setup-model" checked={model==='fast'} onChange={()=>setModel('fast')}/><span><strong>Fast</strong><small>Included with the app. A small model for simpler tasks.</small></span></label><label className={model==='standard'?'selected':''}><input type="radio" name="setup-model" checked={model==='standard'} onChange={()=>setModel('standard')}/><span><strong>Standard</strong><small>Larger model; requires a separate download when you choose to start it.</small></span></label></div><div className="setup-actions"><button className="secondary" onClick={()=>setStep(0)}>Back</button><button className="primary" onClick={finish}>Open workspace <ChevronRight size={16}/></button></div><p className="setup-fine">Both options need WebGPU and enough device memory. Compatibility varies by device.</p></>}</div></div>
+}
