@@ -6,3 +6,6 @@ node_modules
 out
 src-tauri/target
 src-tauri/gen
+
+# Downloaded model files are packaged locally, not checked into Git.
+public/bundled-ai/
