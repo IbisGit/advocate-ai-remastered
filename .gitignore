@@ -6,3 +6,6 @@ node_modules
 out
 src-tauri/target
 src-tauri/gen
+
+.ai-model-cache/
+release/

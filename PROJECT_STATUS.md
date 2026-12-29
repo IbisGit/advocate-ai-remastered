@@ -15,5 +15,5 @@
 Encrypted storage and recovery, verified legal sources and citation checking, local retrieval, PDF/OCR, contracts, translation, billing, court integrations, cloud sync and full production QA. No legal accuracy or security certification is claimed.
 
 ## App packaging work in progress
-- Download page and local browser profile screen added. Windows and Android early test-build links are provided; macOS remains unavailable until its build completes. Linux uses the browser workspace.
-- Tauri project and platform CI packaging jobs added. A Windows executable and Android ARM64 debug APK compiled in CI; neither has been tested on a device. macOS packaging is queued. Signing, WebGPU and device behaviour remain unverified. See APP_PACKAGING.md.
+- Windows NSIS setup, macOS Installer package in DMG, and Android system installer are configured with the Adv AI Installer name and embedded compact Qwen model assets. CI builds and package-level tests must pass before preview releases are published.
+- Native WebGPU inference on real devices and production signing/notarization are not yet verified. See APP_PACKAGING.md.
