@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Adv AI Installer</title>
+  <options customize="never" require-scripts="false"/>
+  <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+  <choices-outline>
+    <line choice="application"/>
+  </choices-outline>
+  <choice id="application" title="Advocate AI India and local AI" visible="false">
+    <pkg-ref id="in.advocateai.workspace.installer"/>
+  </choice>
+  <pkg-ref id="in.advocateai.workspace.installer" version="0.1.0">app.pkg</pkg-ref>
+</installer-gui-script>

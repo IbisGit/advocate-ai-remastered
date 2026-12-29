@@ -2,7 +2,7 @@ name: Build app packages
 on:
   pull_request:
   push:
-    branches: [feat/desktop-download]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,25 +27,55 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
-      - name: Build Windows executable
+      - name: Build Windows installer with bundled AI
         if: matrix.platform == 'windows'
-        run: npx tauri build --no-bundle
-      - name: Build macOS disk image
+        run: npx tauri build --bundles nsis
+      - name: Stage and smoke-test Windows setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          $packages = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($packages.Count -ne 1) { throw "Expected exactly one NSIS installer" }
+          Copy-Item $packages[0].FullName release/Adv-AI-Installer.exe
+          $directory = Join-Path $env:RUNNER_TEMP adv-ai-install-test
+          $proc = Start-Process -FilePath (Resolve-Path release/Adv-AI-Installer.exe).Path -ArgumentList @('/S', "/D=$directory") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Setup failed: $($proc.ExitCode)" }
+          if (!(Test-Path (Join-Path $directory advocate-ai.exe))) { throw "App was not installed" }
+          if (Get-Process -Name advocate-ai -ErrorAction SilentlyContinue) { throw "Installer launched the app automatically" }
+      - name: Build macOS application with bundled AI
         if: matrix.platform == 'macos'
-        run: npx tauri build --bundles dmg
-      - name: Upload Windows test executable
+        run: npx tauri build --bundles app
+      - name: Package macOS Installer UI inside disk image
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release pkg-work/dmg
+          app="src-tauri/target/release/bundle/macos/Advocate AI India.app"
+          test -d "$app"
+          pkgbuild --component "$app" --install-location /Applications --identifier in.advocateai.workspace.installer --version 0.1.0 pkg-work/app.pkg
+          productbuild --distribution scripts/macos-installer.xml --package-path pkg-work "pkg-work/dmg/Adv AI Installer.pkg"
+          hdiutil create -volname "Adv AI Installer" -srcfolder pkg-work/dmg -format UDZO release/Adv-AI-Installer.dmg
+          mkdir -p pkg-work/mount
+          hdiutil attach release/Adv-AI-Installer.dmg -readonly -nobrowse -mountpoint "$PWD/pkg-work/mount"
+          trap 'hdiutil detach "$PWD/pkg-work/mount"' EXIT
+          test -f "pkg-work/mount/Adv AI Installer.pkg"
+          sudo installer -pkg "pkg-work/mount/Adv AI Installer.pkg" -target /
+          test -d "/Applications/Advocate AI India.app"
+      - name: Upload Windows installer
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-test-executable
-          path: src-tauri/target/release/advocate-ai.exe
+          name: adv-ai-installer-windows
+          path: release/Adv-AI-Installer.exe
           if-no-files-found: error
-      - name: Upload macOS test disk image
+      - name: Upload macOS installer
         if: matrix.platform == 'macos'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: macos-test-dmg
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          name: adv-ai-installer-macos
+          path: release/Adv-AI-Installer.dmg
           if-no-files-found: error
   android:
     runs-on: ubuntu-latest
@@ -74,9 +104,48 @@ jobs:
       - run: npm ci
       - run: npx tauri android init --ci --skip-targets-install
       - run: npx tauri android build --debug --apk --target aarch64 --ci
-      - name: Upload Android debug APK
+      - name: Verify and stage Android installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "${apks[0]}"
+          unzip -t "${apks[0]}" > /dev/null
+          cp "${apks[0]}" release/Adv-AI-Installer.apk
+      - name: Upload Android installer (debug)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: android-debug-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          name: adv-ai-installer-android
+          path: release/Adv-AI-Installer.apk
           if-no-files-found: error
+  publish-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: adv-ai-installer-*
+          path: release
+          merge-multiple: true
+      - name: Publish immutable test installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          test -f Adv-AI-Installer.exe
+          test -f Adv-AI-Installer.dmg
+          test -f Adv-AI-Installer.apk
+          sha256sum Adv-AI-Installer.* > SHA256SUMS.txt
+          tag="adv-ai-installer-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving immutable files."
+            exit 0
+          fi
+          gh release create "$tag" Adv-AI-Installer.exe Adv-AI-Installer.dmg Adv-AI-Installer.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "Adv AI Installer (test build)" --prerelease --notes "Official setup packages for this commit; bundled Qwen model and runtime. Windows and macOS are unsigned and Android is a debug build. Installation/package smoke checks passed in CI; hardware WebGPU inference and signing are not yet verified. Do not use confidential client data."
