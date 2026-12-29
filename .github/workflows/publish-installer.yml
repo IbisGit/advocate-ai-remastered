@@ -1,0 +1,84 @@
+name: Publish one verified installer
+on:
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+      build_run_id:
+        required: true
+        type: string
+      build_sha:
+        required: true
+        type: string
+      wait_for_build:
+        required: false
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    # Only publish from trusted, merged main workflow invocations.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check source run and platform result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLATFORM: ${{ inputs.platform }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          BUILD_SHA: ${{ inputs.build_sha }}
+          WAIT_FOR_BUILD: ${{ inputs.wait_for_build }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$PLATFORM" in
+            windows) file=Adv-AI-Installer.exe ;;
+            macos) file=Adv-AI-Installer.dmg ;;
+            android) file=Adv-AI-Installer.apk ;;
+            *) echo "Unknown platform"; exit 1 ;;
+          esac
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$BUILD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          run=$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN_ID")
+          jq -e --arg sha "$BUILD_SHA" --arg repo "$GH_REPO" '.head_sha == $sha and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .path == ".github/workflows/app-packages.yml" and .repository.full_name == $repo' <<< "$run" >/dev/null
+          # Refuse an arbitrary unmerged or rewritten commit.
+          compare=$(gh api "repos/$GH_REPO/compare/$BUILD_SHA...$GITHUB_SHA" --jq .status)
+          [[ "$compare" == "identical" || "$compare" == "ahead" ]]
+          attempts=1
+          [[ "$WAIT_FOR_BUILD" != true ]] || attempts=160
+          for ((i=0;i<attempts;i++)); do
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN_ID/jobs?per_page=100")
+            status=$(jq -r --arg p "$PLATFORM" '.jobs | map(select(.name == $p or (.name | startswith("desktop (") and endswith(", " + $p + ")")))) | first | if . == null then "missing" else (.conclusion // .status) end' <<< "$jobs")
+            if [[ "$status" == success ]]; then break; fi
+            if [[ "$status" == failure || "$status" == cancelled || "$status" == skipped || "$status" == timed_out ]]; then echo "Build not successful: $status"; exit 1; fi
+            if (( i + 1 == attempts )); then echo "Build not ready: $status"; exit 1; fi
+            sleep 20
+          done
+          mkdir -p release
+          gh run download "$BUILD_RUN_ID" --name "adv-ai-installer-$PLATFORM" --dir release
+          test -s "release/$file"
+          test "$(find release -type f | wc -l)" -eq 1
+          echo "INSTALLER_FILE=$file" >> "$GITHUB_ENV"
+      - name: Publish tested platform as its own immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLATFORM: ${{ inputs.platform }}
+          BUILD_SHA: ${{ inputs.build_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum "$INSTALLER_FILE" > SHA256SUMS.txt
+          tag="adv-ai-installer-$BUILD_SHA-$PLATFORM"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Preserve existing immutable files; only accept a complete published release.
+            gh release view "$tag" --json isDraft,assets | jq -e --arg file "$INSTALLER_FILE" '(.isDraft | not) and any(.assets[]; .name == $file) and any(.assets[]; .name == "SHA256SUMS.txt")'
+            exit 0
+          fi
+          gh release create "$tag" "$INSTALLER_FILE" SHA256SUMS.txt --target "$BUILD_SHA" --title "Adv AI Installer ($PLATFORM test build)" --prerelease --notes "Bundled local Qwen model and runtime. Platform package verification passed in CI. Windows/macOS packages are unsigned and Android is a debug build. On-device WebGPU inference and production signing have not been verified. Do not use confidential client data."

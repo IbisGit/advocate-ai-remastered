@@ -1,22 +1,26 @@
 name: Build app packages
 on:
   pull_request:
+    paths-ignore:
+      - 'APP_PACKAGING.md'
+      - 'components/InstallerDownload.tsx'
+      - '.github/workflows/app-packages.yml'
+      - '.github/workflows/publish-installer.yml'
+      - '.github/workflows/publish-existing-installers.yml'
   push:
     branches: [main]
+    paths-ignore:
+      - 'APP_PACKAGING.md'
+      - 'components/InstallerDownload.tsx'
+      - '.github/workflows/app-packages.yml'
+      - '.github/workflows/publish-installer.yml'
+      - '.github/workflows/publish-existing-installers.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-          - os: macos-latest
-            platform: macos
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -28,10 +32,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - name: Build Windows installer with bundled AI
-        if: matrix.platform == 'windows'
         run: npx tauri build --bundles nsis
       - name: Stage and smoke-test Windows setup
-        if: matrix.platform == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release | Out-Null
@@ -43,11 +45,27 @@ jobs:
           if ($proc.ExitCode -ne 0) { throw "Setup failed: $($proc.ExitCode)" }
           if (!(Test-Path (Join-Path $directory advocate-ai.exe))) { throw "App was not installed" }
           if (Get-Process -Name advocate-ai -ErrorAction SilentlyContinue) { throw "Installer launched the app automatically" }
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: adv-ai-installer-windows
+          path: release/Adv-AI-Installer.exe
+          if-no-files-found: error
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
       - name: Build macOS application with bundled AI
-        if: matrix.platform == 'macos'
         run: npx tauri build --bundles app
       - name: Package macOS Installer UI inside disk image
-        if: matrix.platform == 'macos'
         shell: bash
         run: |
           set -euo pipefail
@@ -63,15 +81,7 @@ jobs:
           test -f "pkg-work/mount/Adv AI Installer.pkg"
           sudo installer -pkg "pkg-work/mount/Adv AI Installer.pkg" -target /
           test -d "/Applications/Advocate AI India.app"
-      - name: Upload Windows installer
-        if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: adv-ai-installer-windows
-          path: release/Adv-AI-Installer.exe
-          if-no-files-found: error
       - name: Upload macOS installer
-        if: matrix.platform == 'macos'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: adv-ai-installer-macos
@@ -120,32 +130,36 @@ jobs:
           name: adv-ai-installer-android
           path: release/Adv-AI-Installer.apk
           if-no-files-found: error
-  publish-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [desktop, android]
-    runs-on: ubuntu-latest
+  publish-windows:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [windows]
     permissions:
       contents: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: adv-ai-installer-*
-          path: release
-          merge-multiple: true
-      - name: Publish immutable test installers
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          cd release
-          test -f Adv-AI-Installer.exe
-          test -f Adv-AI-Installer.dmg
-          test -f Adv-AI-Installer.apk
-          sha256sum Adv-AI-Installer.* > SHA256SUMS.txt
-          tag="adv-ai-installer-$GITHUB_SHA"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; preserving immutable files."
-            exit 0
-          fi
-          gh release create "$tag" Adv-AI-Installer.exe Adv-AI-Installer.dmg Adv-AI-Installer.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "Adv AI Installer (test build)" --prerelease --notes "Official setup packages for this commit; bundled Qwen model and runtime. Windows and macOS are unsigned and Android is a debug build. Installation/package smoke checks passed in CI; hardware WebGPU inference and signing are not yet verified. Do not use confidential client data."
+      actions: read
+    uses: ./.github/workflows/publish-installer.yml
+    with:
+      platform: windows
+      build_run_id: ${{ github.run_id }}
+      build_sha: ${{ github.sha }}
+  publish-macos:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [macos]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/publish-installer.yml
+    with:
+      platform: macos
+      build_run_id: ${{ github.run_id }}
+      build_sha: ${{ github.sha }}
+  publish-android:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [android]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/publish-installer.yml
+    with:
+      platform: android
+      build_run_id: ${{ github.run_id }}
+      build_sha: ${{ github.sha }}
