@@ -1,0 +1,59 @@
+name: Verify macOS test DMG
+on:
+  push:
+    branches: [test/macos-dmg-verify]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos-test:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: Build macOS DMG
+        run: npx tauri build --bundles dmg
+      - name: Verify and launch test app
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' -print -quit)
+          test -f "$dmg"
+          hdiutil verify "$dmg"
+          mountpoint=$(mktemp -d)
+          pid=""
+          cleanup() {
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
+            hdiutil detach "$mountpoint" -force 2>/dev/null || true
+            rmdir "$mountpoint" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mountpoint"
+          app=$(find "$mountpoint" -maxdepth 1 -name '*.app' -print -quit)
+          test -d "$app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")
+          file "$app/Contents/MacOS/$exe"
+          "$app/Contents/MacOS/$exe" > "$RUNNER_TEMP/advocate-ai-launch.log" 2>&1 &
+          pid=$!
+          sleep 15
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat "$RUNNER_TEMP/advocate-ai-launch.log"
+            exit 1
+          fi
+          mkdir -p macos-test-download
+          cp "$dmg" macos-test-download/advocate-ai-macos-arm64-test.dmg
+          (cd macos-test-download && shasum -a 256 advocate-ai-macos-arm64-test.dmg > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: macos-verified-test-dmg
+          path: macos-test-download/*
+          if-no-files-found: error
