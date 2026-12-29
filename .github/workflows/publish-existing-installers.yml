@@ -1,0 +1,23 @@
+# Recover the already-running main build after PR #6 without waiting for all
+# platforms to finish before any package becomes downloadable.
+name: Publish existing verified installers
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-existing-installers.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, windows, macos]
+    uses: ./.github/workflows/publish-installer.yml
+    with:
+      platform: ${{ matrix.platform }}
+      build_run_id: '52493938432'
+      build_sha: 1fa5375ba685fcb2654a5ee509c36cc195fe1e3a
+      wait_for_build: true

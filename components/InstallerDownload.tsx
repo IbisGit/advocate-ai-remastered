@@ -17,10 +17,22 @@ function fetchPackages() {
   }).then(async response => {
     if (!response.ok) throw new Error('Installer availability could not be checked.');
     const releases: Release[] = await response.json();
-    const release = releases.find(r => !r.draft && /^adv-ai-installer-[a-f0-9]{40}$/.test(r.tag_name) &&
-      Object.values(filenames).every(name => r.assets.some(a => a.name === name &&
-        a.browser_download_url === 'https://github.com/IbisGit/advocate-ai-remastered/releases/download/' + r.tag_name + '/' + name)));
-    return Object.fromEntries((release?.assets ?? []).map(asset => [asset.name, asset.browser_download_url]));
+    // Find a separately verified public package for each platform. Older complete
+    // releases still work; a delayed Mac build cannot hide Android or Windows.
+    const packages: Record<string,string> = {};
+    const platforms = { [filenames.Windows]: 'windows', [filenames.macOS]: 'macos', [filenames.Android]: 'android' };
+    for (const [name, platform] of Object.entries(platforms)) {
+      for (const release of releases) {
+        const match = /^adv-ai-installer-[a-f0-9]{40}(?:-(windows|macos|android))?$/.exec(release.tag_name);
+        if (release.draft || !match || (match[1] && match[1] !== platform)) continue;
+        const expected = 'https://github.com/IbisGit/advocate-ai-remastered/releases/download/' + release.tag_name + '/' + name;
+        if (release.assets.some(asset => asset.name === name && asset.browser_download_url === expected)) {
+          packages[name] = expected;
+          break;
+        }
+      }
+    }
+    return packages;
   }).catch(() => { releaseRequest = undefined; throw new Error('Installer availability could not be checked.'); });
   return releaseRequest;
 }
