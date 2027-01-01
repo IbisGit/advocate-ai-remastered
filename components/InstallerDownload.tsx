@@ -41,11 +41,11 @@ export function fetchPackages(refresh=false){
  }).catch(()=>{releaseRequest=undefined;throw Error('Installer availability could not be checked.')});
  return releaseRequest;
 }
-export default function InstallerDownload({platform,url}:{platform:Platform;url?:string}){
+export default function InstallerDownload({platform,url,requireVersion}:{platform:Platform;url?:string;requireVersion?:string}){
  const [pkg,setPkg]=useState<PackageInfo|undefined>(),[loading,setLoading]=useState(!url);
  useEffect(()=>{if(url)return;let alive=true;fetchPackages().then(packages=>{if(alive)setPkg(packages[platform])}).catch(()=>{if(alive)setPkg(undefined)}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[platform,url]);
- const download=url||pkg?.url;
- return download?<a className="platform-button" href={download}><Download size={16}/> Adv AI Installer{!url&&pkg?.version?' v'+pkg.version:''}</a>:<span className="platform-unavailable" role="status">{loading?'Checking installer availability…':'Installer not available yet'}</span>
+ const download=requireVersion?(pkg?.version===requireVersion?pkg.url:undefined):(url||pkg?.url);
+ return download?<a className="platform-button" href={download}><Download size={16}/> Adv AI Installer{!url&&pkg?.version?' v'+pkg.version:''}</a>:<span className="platform-unavailable" role="status">{loading?'Checking installer availability…':requireVersion?'v'+requireVersion+' installer pending':'Installer not available yet'}</span>
 }
 export function UpdateChecker(){
  const [packages,setPackages]=useState<Partial<Record<Platform,PackageInfo>>>({}),[state,setState]=useState<'idle'|'checking'|'done'|'error'>('idle');
