@@ -9,5 +9,5 @@
   <choice id="application" title="Advocate AI India and local AI" visible="false">
     <pkg-ref id="in.advocateai.workspace.installer"/>
   </choice>
-  <pkg-ref id="in.advocateai.workspace.installer" version="0.1.0">app.pkg</pkg-ref>
+  <pkg-ref id="in.advocateai.workspace.installer" version="0.2.0">app.pkg</pkg-ref>
 </installer-gui-script>
