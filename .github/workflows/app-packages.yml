@@ -72,7 +72,7 @@ jobs:
           mkdir -p release pkg-work/dmg
           app="src-tauri/target/release/bundle/macos/Advocate AI India.app"
           test -d "$app"
-          pkgbuild --component "$app" --install-location /Applications --identifier in.advocateai.workspace.installer --version 0.1.0 pkg-work/app.pkg
+          pkgbuild --component "$app" --install-location /Applications --identifier in.advocateai.workspace.installer --version "$(node -p 'require("./package.json").version')" pkg-work/app.pkg
           productbuild --distribution scripts/macos-installer.xml --package-path pkg-work "pkg-work/dmg/Adv AI Installer.pkg"
           hdiutil create -volname "Adv AI Installer" -srcfolder pkg-work/dmg -format UDZO release/Adv-AI-Installer.dmg
           mkdir -p pkg-work/mount
